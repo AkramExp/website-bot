@@ -3,6 +3,7 @@
 const inputSanitizer = require('../utils/inputSanitizer');
 const promptService = require('./promptService');
 const logger = require('../utils/logger');
+const vectorSearchService = require('./vectorSearchService');
 
 class ChatService {
 

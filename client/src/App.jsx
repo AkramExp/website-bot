@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Chat from './components/Chat';
 import AdminDashboard from './components/AdminDashboard';
-import './styles.css';
+import './index.css';
 
 function App() {
   const [view, setView] = useState('chat'); // 'chat' or 'admin'

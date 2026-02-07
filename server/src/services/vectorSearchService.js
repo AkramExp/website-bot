@@ -1,7 +1,7 @@
 // services/vectorSearchService.js
 
-import KnowledgeBase from '../models/knowledgeBase.model.js'
-import embeddingService from './embeddingService.js'
+const KnowledgeBase = require('../models/KnowledgeBase.js');
+const embeddingService = require('./embeddingService.js');
 
 class VectorSearchService {
 
@@ -15,7 +15,9 @@ class VectorSearchService {
     async searchSimilar(queryText, limit = 3, minScore = 0.7) {
         try {
             // Step 1: Generate embedding for query
+            console.log("this is runninggg")
             const queryEmbedding = await embeddingService.generateEmbedding(queryText);
+
 
             // Step 2: Execute vector search using MongoDB aggregation
             const results = await KnowledgeBase.aggregate([
@@ -128,6 +130,4 @@ class VectorSearchService {
 
 }
 
-const vectorSearchService = new VectorSearchService();
-
-export default vectorSearchService;
+module.exports = new VectorSearchService();
