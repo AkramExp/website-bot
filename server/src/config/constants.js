@@ -1,7 +1,5 @@
-// config/constants.js
-
 module.exports = {
-    // Similarity thresholds
+    // Similarity thresholds (same for both providers)
     SIMILARITY: {
         HIGH_CONFIDENCE: 0.85,
         MEDIUM_CONFIDENCE: 0.75,
@@ -35,5 +33,12 @@ module.exports = {
     FEEDBACK_RATING: {
         POSITIVE: 'positive',
         NEGATIVE: 'negative',
+    },
+
+    // Gemini-specific
+    GEMINI: {
+        EMBEDDING_DIMENSIONS: 3072,
+        MAX_INPUT_CHARS: 20000,
+        BATCH_DELAY_MS: 100, // Delay between batch requests to avoid rate limits
     },
 };

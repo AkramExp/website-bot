@@ -1,10 +1,7 @@
-// services/promptService.js
+// services/promptService.js (No changes needed, but included for completeness)
 
 class PromptService {
 
-    /**
-     * Generate system prompt with multiple safety layers
-     */
     getSystemPrompt(companyName = 'Our Company') {
         return `You are a helpful customer support assistant for ${companyName}.
 
@@ -59,10 +56,6 @@ You can help users with:
 Remember: Your primary goal is to provide accurate, helpful information based solely on the provided context.`;
     }
 
-    /**
-     * Format context with clear delimiters
-     * Using XML-style tags makes it harder for users to inject prompts
-     */
     formatContext(contexts) {
         if (contexts.length === 0) {
             return '<context>No relevant information found in knowledge base.</context>';
@@ -80,9 +73,6 @@ ${formattedContexts}
 </context>`;
     }
 
-    /**
-     * Build complete user prompt
-     */
     buildUserPrompt(userQuery, contexts) {
         const contextBlock = this.formatContext(contexts);
 
@@ -95,21 +85,6 @@ ${this._escapeXML(userQuery)}
 Provide a helpful answer to the user's query using ONLY the information in the <context> section above.`;
     }
 
-    /**
-     * Escape XML special characters to prevent injection
-     */
-    _escapeXML(text) {
-        return text
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&apos;');
-    }
-
-    /**
-     * Build prompt for uncertain/low-confidence scenarios
-     */
     buildUncertainPrompt(userQuery, contexts) {
         const contextBlock = this.formatContext(contexts);
 
@@ -129,9 +104,6 @@ If the context is not relevant at all, respond:
 "I don't have specific information about that. Could you rephrase your question or ask about something else related to our product?"`;
     }
 
-    /**
-     * Build prompt for off-topic detection
-     */
     buildOffTopicDetectionPrompt(userQuery, companyName) {
         return `You are an intent classifier for ${companyName} customer support.
 
@@ -144,6 +116,15 @@ User Query: "${userQuery}"
 Respond with ONLY one word: PRODUCT_RELATED or OFF_TOPIC
 
 Classification:`;
+    }
+
+    _escapeXML(text) {
+        return text
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&apos;');
     }
 
 }

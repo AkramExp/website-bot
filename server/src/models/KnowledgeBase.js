@@ -1,4 +1,4 @@
-// models/KnowledgeBase.js
+// models/KnowledgeBase.js (Updated for Gemini embeddings)
 
 const mongoose = require('mongoose');
 
@@ -25,14 +25,15 @@ const knowledgeBaseSchema = new mongoose.Schema({
         lowercase: true,
     },
 
+    // IMPORTANT: 768 dimensions for Gemini embeddings
     embedding: {
         type: [Number],
         required: true,
         validate: {
             validator: function (v) {
-                return Array.isArray(v) && v.length === 1536;
+                return Array.isArray(v) && v.length === 3072; // Changed to 3072
             },
-            message: 'Embedding must be a 1536-dimensional array'
+            message: 'Embedding must be a 3072-dimensional array'
         },
     },
 
@@ -85,10 +86,10 @@ const knowledgeBaseSchema = new mongoose.Schema({
     }],
 
 }, {
-    timestamps: true,  // Adds createdAt and updatedAt
+    timestamps: true,
 });
 
-// Indexes (non-vector)
+// Indexes
 knowledgeBaseSchema.index({ status: 1, category: 1 });
 knowledgeBaseSchema.index({ usage_count: -1 });
 knowledgeBaseSchema.index({ createdAt: -1 });

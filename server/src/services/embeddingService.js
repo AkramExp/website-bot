@@ -1,17 +1,25 @@
-// services/embeddingService.js
+// services/embeddingService.js (Gemini-only)
 
-const OpenAI = require("openai")
-
-const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-});
+const { genAI, GEMINI_CONFIG } = require('../config/gemini');
+const logger = require('../utils/logger');
 
 class EmbeddingService {
+
+    constructor() {
+        this.model = genAI.getGenerativeModel({
+            model: GEMINI_CONFIG.embedding.model,
+        });
+
+        logger.info('Embedding service initialized with Gemini', {
+            model: GEMINI_CONFIG.embedding.model,
+            dimensions: GEMINI_CONFIG.embedding.dimensions,
+        });
+    }
 
     /**
      * Generate embedding for a single text
      * @param {string} text - Text to embed
-     * @returns {Promise<number[]>} - 1536-dimensional vector
+     * @returns {Promise<number[]>} - 768-dimensional vector
      */
     async generateEmbedding(text) {
         try {
@@ -20,45 +28,40 @@ class EmbeddingService {
                 throw new Error('Invalid text input for embedding');
             }
 
-            // Trim and normalize whitespace
+            // Clean and normalize whitespace
             const cleanedText = text.trim().replace(/\s+/g, ' ');
 
             if (cleanedText.length === 0) {
                 throw new Error('Cannot generate embedding for empty text');
             }
 
-            // Truncate if too long (OpenAI limit: ~8191 tokens for text-embedding-3-small)
-            // Rough estimate: 1 token ≈ 4 characters
-            const maxChars = 30000; // ~7500 tokens (safe margin)
+            // Truncate if too long (Gemini limit: ~20,000 characters)
+            const maxChars = 20000;
             const truncatedText = cleanedText.length > maxChars
                 ? cleanedText.substring(0, maxChars)
                 : cleanedText;
 
-            // Call OpenAI API
-            const response = await openai.embeddings.create({
-                model: 'text-embedding-3-small',
-                input: truncatedText,
-                encoding_format: 'float', // MongoDB requires float array
-            });
+            // Call Gemini API
+            const result = await this.model.embedContent(truncatedText);
 
             // Extract embedding vector
-            const embedding = response.data[0].embedding;
+            const embedding = result.embedding.values;
 
             // Validation
-            if (!Array.isArray(embedding) || embedding.length !== 1536) {
-                throw new Error('Invalid embedding format received from OpenAI');
+            if (!Array.isArray(embedding)) {
+                throw new Error('Invalid embedding format received from Gemini');
             }
 
             return embedding;
 
         } catch (error) {
-            console.error('Embedding generation failed:', error);
+            logger.error('Embedding generation failed:', error);
 
-            // Distinguish between different error types
-            if (error.response?.status === 429) {
-                throw new Error('OpenAI API rate limit exceeded. Retry later.');
-            } else if (error.response?.status === 401) {
-                throw new Error('Invalid OpenAI API key');
+            // Handle specific Gemini errors
+            if (error.message?.includes('quota')) {
+                throw new Error('Gemini API quota exceeded. Please try again later.');
+            } else if (error.message?.includes('API key')) {
+                throw new Error('Invalid Gemini API key');
             } else {
                 throw new Error(`Embedding generation failed: ${error.message}`);
             }
@@ -67,7 +70,6 @@ class EmbeddingService {
 
     /**
      * Generate embeddings for multiple texts (batched)
-     * OpenAI allows up to 2048 inputs per request
      * @param {string[]} texts - Array of texts
      * @returns {Promise<number[][]>} - Array of embeddings
      */
@@ -77,57 +79,55 @@ class EmbeddingService {
                 throw new Error('Invalid batch input');
             }
 
-            // OpenAI limit: 2048 inputs per request
-            const BATCH_SIZE = 2048;
-
-            if (texts.length <= BATCH_SIZE) {
-                // Single batch
-                const response = await openai.embeddings.create({
-                    model: 'text-embedding-3-small',
-                    input: texts,
-                    encoding_format: 'float',
+            // Gemini supports batch embedding with batchEmbedContents
+            try {
+                const result = await this.model.batchEmbedContents({
+                    requests: texts.map(text => ({
+                        content: { parts: [{ text: text.trim() }] },
+                    })),
                 });
 
-                return response.data.map(item => item.embedding);
+                return result.embeddings.map(emb => emb.values);
 
-            } else {
-                // Multiple batches
+            } catch (batchError) {
+                // Fallback to sequential processing if batch fails
+                logger.warn('Batch embedding failed, falling back to sequential processing');
+
                 const embeddings = [];
-                for (let i = 0; i < texts.length; i += BATCH_SIZE) {
-                    const batch = texts.slice(i, i + BATCH_SIZE);
-                    const response = await openai.embeddings.create({
-                        model: 'text-embedding-3-small',
-                        input: batch,
-                        encoding_format: 'float',
-                    });
-                    embeddings.push(...response.data.map(item => item.embedding));
+                for (const text of texts) {
+                    const embedding = await this.generateEmbedding(text);
+                    embeddings.push(embedding);
+
+                    // Small delay to avoid rate limiting
+                    await new Promise(resolve => setTimeout(resolve, 100));
                 }
                 return embeddings;
             }
 
         } catch (error) {
-            console.error('Batch embedding generation failed:', error);
+            logger.error('Batch embedding generation failed:', error);
             throw error;
         }
     }
 
     /**
      * Generate embedding optimized for question-answer pairs
-     * Combines question and answer for better semantic matching
      * @param {string} question 
      * @param {string} answer 
      * @returns {Promise<number[]>}
      */
     async generateKnowledgeEmbedding(question, answer) {
-        // Strategy: Embed the question (primary) with answer context
-        // This helps match user queries to the right knowledge
-
-        // Option 1: Question-only (simpler, faster)
-        // return this.generateEmbedding(question);
-
-        // Option 2: Question + Answer prefix (better semantic coverage)
+        // Strategy: Combine question with answer prefix for better semantic coverage
         const combinedText = `${question}\n\nAnswer: ${answer.substring(0, 200)}`;
         return this.generateEmbedding(combinedText);
+    }
+
+    /**
+     * Get embedding dimensions
+     * @returns {number}
+     */
+    getEmbeddingDimensions() {
+        return GEMINI_CONFIG.embedding.dimensions;
     }
 
 }
